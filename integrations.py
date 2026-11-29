@@ -23,8 +23,11 @@ async def trigger_static_build(document: Document) -> ExternalResult:
         key: snapshot[key]
         for key in (
             "document_id",
+            "title",
             "slug",
             "content_type",
+            "status",
+            "published_at",
             "frozen_template",
             "canvas_blocks",
             "metadata_values",
