@@ -1,7 +1,6 @@
 .venv/
 __pycache__/
 *.pyc
-posts.db
-test_posts.db
+*.db
 .pytest_cache/
 .env
