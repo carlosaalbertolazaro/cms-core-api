@@ -1,4 +1,6 @@
 import uuid
+from copy import deepcopy
+
 from domain import new_uuid7
 from conftest import (
     create_document,
@@ -227,3 +229,85 @@ def test_pipeline_unavailable_returns_202_without_reverting_publication(client, 
     assert response.status_code == 202
     document = client.get(f"/api/v1/documents/{created['document_id']}").json()
     assert document["status"] == "PUBLICADO"
+
+
+def test_duplicate_publishes_independent_copy_and_preserves_draft(client):
+    source = create_document(client)
+    source_before = client.get(f"/api/v1/documents/{source['document_id']}").json()
+    key = idem()
+    payload = {"title": "Copia publicada del borrador", "slug": "copia-publicada-borrador"}
+    response = client.post(
+        f"/api/v1/documents/{source['document_id']}/duplicate",
+        json=payload,
+        headers=key,
+    )
+    assert response.status_code == 201, response.text
+    copy_id = response.json()["document_id"]
+    assert copy_id != source["document_id"]
+    assert response.json()["status"] == "PUBLICADO"
+    assert response.json()["published_at"].endswith("Z")
+
+    replay = client.post(
+        f"/api/v1/documents/{source['document_id']}/duplicate",
+        json=payload,
+        headers=key,
+    )
+    assert replay.status_code == 201
+    assert replay.json()["document_id"] == copy_id
+    assert replay.headers["Idempotency-Replayed"] == "true"
+
+    source_after = client.get(f"/api/v1/documents/{source['document_id']}").json()
+    duplicate = client.get(f"/api/v1/documents/{copy_id}").json()
+    assert source_after == source_before
+    assert source_after["status"] == "BORRADOR"
+    assert duplicate["latest_review"] is None
+    assert duplicate["metadata_values"] == source_before["metadata_values"]
+    assert duplicate["canvas_blocks"][0]["content_payload"] == source_before["canvas_blocks"][0]["content_payload"]
+    assert duplicate["canvas_blocks"][0]["block_id"] != source_before["canvas_blocks"][0]["block_id"]
+
+
+def test_duplicate_uses_current_form_without_mutating_original(client):
+    source = create_document(client)
+    original = client.get(f"/api/v1/documents/{source['document_id']}").json()
+    blocks = deepcopy(original["canvas_blocks"])
+    blocks[0]["content_payload"]["text"] = "Cambio no guardado que solo pertenece a la copia."
+    response = client.post(
+        f"/api/v1/documents/{source['document_id']}/duplicate",
+        headers=idem(),
+        json={
+            "title": "Copia con cambios del formulario",
+            "slug": "copia-cambios-formulario",
+            "template_id": original["template_id"],
+            "metadata_values": {"reading_time": 9},
+            "canvas_blocks": blocks,
+        },
+    )
+    assert response.status_code == 201, response.text
+    duplicate = client.get(f"/api/v1/documents/{response.json()['document_id']}").json()
+    unchanged = client.get(f"/api/v1/documents/{source['document_id']}").json()
+    assert duplicate["metadata_values"]["reading_time"] == 9
+    assert duplicate["metadata_values"] == {"reading_time": 9}
+    assert duplicate["canvas_blocks"][0]["content_payload"]["text"] == "Cambio no guardado que solo pertenece a la copia."
+    assert duplicate["canvas_blocks"][0]["block_id"] != original["canvas_blocks"][0]["block_id"]
+    assert unchanged == original
+    assert unchanged["metadata_values"]["reading_time"] == 8
+
+
+def test_duplicate_archived_document_creates_new_publication(client):
+    source = create_document(client)
+    publish_document(client, source["document_id"])
+    archived = client.post(
+        f"/api/v1/documents/{source['document_id']}/archive", headers=idem()
+    )
+    assert archived.status_code == 200
+
+    response = client.post(
+        f"/api/v1/documents/{source['document_id']}/duplicate",
+        headers=idem(),
+        json={"title": "Nueva edición desde el archivo", "slug": "nueva-edicion-archivo"},
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["status"] == "PUBLICADO"
+    original = client.get(f"/api/v1/documents/{source['document_id']}").json()
+    assert original["status"] == "ARCHIVADO"
+    assert original["slug"] == source["slug"]

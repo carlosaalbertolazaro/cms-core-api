@@ -9,6 +9,7 @@ from domain import new_uuid7, utc_now
 from models import Document, Template
 from schemas import (
     DocumentCreate,
+    DocumentDuplicateIn,
     DocumentOut,
     DocumentUpdate,
     PreviewDeltaIn,
@@ -327,6 +328,40 @@ def create_document(db: Session, payload: DocumentCreate) -> Document:
     db.commit()
     db.refresh(document)
     return document
+
+
+def duplicate_document(
+    db: Session, document_id: Any, payload: DocumentDuplicateIn
+) -> Document:
+    source = get_document(db, document_id)
+    template_id = str(payload.template_id or source.template_id)
+    template = _get_template(db, template_id)
+    metadata_values = deepcopy(
+        payload.metadata_values if payload.metadata_values is not None else source.metadata_values
+    )
+    _validate_metadata(template.metadata_contract, metadata_values, require_all=True)
+    raw_blocks = (
+        [block.model_dump(mode="json") for block in payload.canvas_blocks]
+        if payload.canvas_blocks is not None
+        else source.canvas_blocks
+    )
+    blocks = []
+    for block in raw_blocks:
+        copied = deepcopy(block)
+        copied.pop("block_id", None)
+        blocks.append(copied)
+    duplicate = create_document(
+        db,
+        DocumentCreate(
+            title=payload.title,
+            slug=payload.slug,
+            content_type=source.content_type,
+            template_id=template_id,
+            metadata_values=metadata_values,
+            canvas_blocks=blocks,
+        ),
+    )
+    return publish_document(db, duplicate.document_id)
 
 
 def update_document(

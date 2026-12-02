@@ -16,6 +16,7 @@ _IDEMPOTENT_ROUTES = (
     (re.compile(r"^/api/v1/documents/[^/]+/submit-review$"), 1),
     (re.compile(r"^/api/v1/documents/[^/]+/review-report$"), 24),
     (re.compile(r"^/api/v1/documents/[^/]+/publish$"), 24),
+    (re.compile(r"^/api/v1/documents/[^/]+/duplicate$"), 24),
     (re.compile(r"^/api/v1/documents/[^/]+/archive$"), 24),
 )
 

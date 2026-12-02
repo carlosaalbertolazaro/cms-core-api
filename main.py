@@ -30,6 +30,7 @@ from integrations import (
     fetch_metrics,
     render_preview,
     request_review_agent,
+    trigger_site_sync,
     trigger_static_build,
 )
 from schemas import UUIDv7
@@ -56,7 +57,7 @@ app.middleware("http")(idempotency_middleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
-        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173"
     ).split(","),
     allow_credentials=True,
     allow_methods=["*"],
@@ -186,6 +187,30 @@ async def update_document(
         "status": document.status,
         "updated_at": document.updated_at,
         "recompilation_triggered": triggered,
+    }
+
+
+@app.post(
+    "/api/v1/documents/{document_id}/duplicate",
+    response_model=schemas.PublishOut,
+    status_code=201,
+    tags=["documents"],
+)
+async def duplicate_document(
+    document_id: UUIDv7,
+    payload: schemas.DocumentDuplicateIn,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    document = cms_service.duplicate_document(db, document_id, payload)
+    result = await trigger_site_sync()
+    if not result.completed:
+        response.status_code = 202
+    return {
+        "document_id": document.document_id,
+        "status": document.status,
+        "frozen_template": document.frozen_template,
+        "published_at": document.published_at,
     }
 
 

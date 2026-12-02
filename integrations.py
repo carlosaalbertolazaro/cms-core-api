@@ -47,6 +47,21 @@ async def trigger_static_build(document: Document) -> ExternalResult:
         return ExternalResult(completed=False, accepted=False)
 
 
+async def trigger_site_sync() -> ExternalResult:
+    """Sincroniza índices y páginas después de crear una publicación independiente."""
+    base_url = os.getenv("STATIC_GENERATOR_URL", "http://localhost:8001").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(f"{base_url}/api/v1/sync")
+        return ExternalResult(
+            completed=response.status_code == 200,
+            accepted=response.status_code in {200, 201, 202},
+            payload=response.json() if response.content else None,
+        )
+    except (httpx.HTTPError, ValueError):
+        return ExternalResult(completed=False, accepted=False)
+
+
 async def request_review_agent(document: Document) -> dict[str, Any] | None:
     endpoint = os.getenv("REVIEW_AGENT_URL", "").strip()
     if not endpoint:

@@ -41,10 +41,11 @@ def clean_database():
 
 @pytest.fixture(autouse=True)
 def successful_pipeline(monkeypatch):
-    async def completed(_document):
+    async def completed(_document=None):
         return ExternalResult(completed=True, accepted=True, payload={"status": "COMPLETED"})
 
     monkeypatch.setattr("main.trigger_static_build", completed)
+    monkeypatch.setattr("main.trigger_site_sync", completed)
 
 
 def idem() -> dict[str, str]:

@@ -29,6 +29,7 @@ Las variables disponibles están en `.env.example`. Para desarrollo se pueden ca
 | Actualizar plantilla | `PUT /templates/{template_id}` | `200` |
 | Eliminar/reasignar plantilla | `DELETE /templates/{template_id}?fallback_template_id=` | `200` |
 | Crear documento | `POST /documents` | `201`, `BORRADOR` |
+| Duplicar y publicar | `POST /documents/{document_id}/duplicate` | `201` o `202`, copia `PUBLICADO` |
 | Listar documentos | `GET /documents?status=&cursor=&limit=` | `200`, filtro por estado |
 | Consultar documento | `GET /documents/{document_id}` | `200` |
 | Editar lienzo/metadatos | `PUT /documents/{document_id}` | `200` o `202` |
@@ -74,6 +75,10 @@ python -m httpie POST :8080/api/v1/documents `
 - Siempre existe exactamente una plantilla por defecto y al menos una plantilla. `target_type` y `allow_published_edit` son inmutables.
 - Al eliminar una plantilla, solo los documentos en `BORRADOR` y `EN_REVISION` se reasignan. Los publicados conservan su instantánea congelada.
 
+### Duplicar sin alterar el original
+
+`POST /documents/{document_id}/duplicate` acepta `title` y un `slug` nuevo. Puede copiar borradores, documentos en revisión, publicados o archivados sin cambiar el estado del original. La copia recibe UUID y `block_id` nuevos, no hereda el dictamen ni la fecha del original y se publica mediante las mismas validaciones del flujo editorial. Después solicita una sincronización completa para actualizar también el índice de Publicaciones. Requiere `Idempotency-Key`; un `202` confirma la publicación, pero la sincronización externa todavía está pendiente.
+
 ## Servicios vecinos
 
 | Variable | Consumidor | Comportamiento |
@@ -91,7 +96,7 @@ El WebSocket envía un latido cada 30 segundos, acepta deltas de bloques/metadat
 .\.venv\Scripts\python.exe -m seed
 ```
 
-El seed es repetible e inserta la plantilla Studio, dos artículos técnicos publicados y un borrador sobre pruebas de contrato. No genera métricas ni dictámenes ficticios y no dispara compilaciones; el generador estático consume después esos documentos publicados.
+El seed es repetible e inserta las plantillas Studio de bitácora y portafolio, dos artículos técnicos publicados y un borrador sobre pruebas de contrato. No incluye documentos personales ni archivados. La plantilla de portafolio permite editar la página principal publicada y exige `site_role=homepage` para identificarla. No se generan métricas ni dictámenes ficticios y no se disparan compilaciones. El generador estático consume después los documentos publicados.
 
 ## Pruebas
 

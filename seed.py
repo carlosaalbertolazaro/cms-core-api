@@ -14,6 +14,19 @@ from schemas import DocumentCreate, TemplateCreate
 
 
 SEED_TEMPLATE_NAME = "Studio Bitácora Técnica"
+SEED_PORTFOLIO_TEMPLATE_NAME = "Studio Portafolio Personal"
+SEED_PORTFOLIO_METADATA_KEYS = (
+    "site_role",
+    "full_name",
+    "greeting",
+    "headline",
+    "institution",
+    "program",
+    "profile_image",
+    "profile_alt",
+    "contact_intro",
+    "footer",
+)
 
 SEED_DOCUMENTS = [
     {
@@ -170,6 +183,51 @@ def seed_content() -> dict[str, int]:
                     layout_structure={
                         "theme": "studio",
                         "regions": ["publication_header", "main_canvas", "publication_footer"],
+                    },
+                ),
+            )
+
+        portfolio_template = db.query(Template).filter(
+            Template.name == SEED_PORTFOLIO_TEMPLATE_NAME
+        ).first()
+        if portfolio_template is None:
+            portfolio_template = create_template(
+                db,
+                TemplateCreate(
+                    name=SEED_PORTFOLIO_TEMPLATE_NAME,
+                    target_type="LANDING_CV",
+                    is_default=False,
+                    allow_published_edit=True,
+                    metadata_contract=[
+                        {
+                            "field_key": key,
+                            "expected_type": "STRING",
+                            "is_required": True,
+                        }
+                        for key in SEED_PORTFOLIO_METADATA_KEYS
+                    ],
+                    layout_structure={
+                        "theme": "studio",
+                        "site_role": "homepage",
+                        "regions": [
+                            "publication_header",
+                            "profile",
+                            "languages",
+                            "projects",
+                            "events",
+                            "certifications",
+                            "contact",
+                            "publication_footer",
+                        ],
+                        "navigation": [
+                            {"label": "Sobre mí", "href": "#sobre-mi"},
+                            {"label": "Lenguajes", "href": "#lenguajes"},
+                            {"label": "Proyectos", "href": "#proyectos"},
+                            {"label": "Eventos", "href": "#eventos"},
+                            {"label": "Certificaciones", "href": "#certificaciones"},
+                            {"label": "Contacto", "href": "#contacto"},
+                            {"label": "Publicaciones", "href": "#publicaciones"},
+                        ],
                     },
                 ),
             )

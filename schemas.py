@@ -229,6 +229,14 @@ class DocumentUpdate(ContractInput):
     canvas_blocks: list[CanvasBlockIn] = Field(min_length=1)
 
 
+class DocumentDuplicateIn(ContractInput):
+    title: str = Field(min_length=5, max_length=200)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", max_length=200)
+    template_id: Optional[UUIDv7] = None
+    metadata_values: Optional[dict[str, Any]] = None
+    canvas_blocks: Optional[list[CanvasBlockIn]] = Field(default=None, min_length=1)
+
+
 class DocumentMutationOut(BaseModel):
     document_id: UUID
     status: DocumentStatus
